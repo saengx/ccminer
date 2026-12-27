@@ -3687,7 +3687,7 @@ int main(int argc, char *argv[])
 
 	printf("*******************************************\n");	
 	printf("\033[22;36m ccminer CPU High Hashrate \033[0m  : " PACKAGE_VERSION "\n");
-	printf("Verushash v2.2 based on ccminer\n");
+	printf("Verushash V2.3 \n");
 	printf("*******************************************\n");	
         printf("                                           \n");
 
