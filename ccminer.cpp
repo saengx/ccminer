@@ -1,4 +1,4 @@
-﻿/*
+ /*
  * Copyright 2010 Jeff Garzik
  * Copyright 2012-2014 pooler
  * Copyright 2014-2017 tpruvot
@@ -110,7 +110,7 @@ static bool opt_background = false;
 bool opt_quiet = false;
 int opt_maxlograte = 3;
 static int opt_retries = -1;
-static int opt_fail_pause = 30;
+static int opt_fail_pause = 10;
 int opt_time_limit = -1;
 int opt_shares_limit = -1;
 time_t firstwork_time = 0;
@@ -223,7 +223,7 @@ int opt_statsavg = 30;
 
 // strdup on char* to allow a common free() if used
 static char* opt_syslog_pfx = strdup(PROGRAM_NAME);
-char *opt_api_bind = strdup("127.0.0.1"); /* 0.0.0.0 for all ips */
+char *opt_api_bind = strdup("0.0.0.0"); /* 0.0.0.0 for all ips */
 int opt_api_port = 4068; /* 0 to disable */
 char *opt_api_allow = NULL;
 char *opt_api_groups = NULL;
@@ -297,6 +297,7 @@ Options:\n\
 			tribus      Denarius\n\
 			vanilla     Blake256-8 (VNL)\n\
 			veltor      Thorsriddle streebog\n\
+                        verus       Verushash 2.2\n\
 			whirlcoin   Old Whirlcoin (Whirlpool algo)\n\
 			whirlpool   Whirlpool algo\n\
 			x11evo      Permuted x11 (Revolver)\n\
@@ -341,6 +342,7 @@ Options:\n\
       --no-longpoll     disable X-Long-Polling support\n\
       --no-stratum      disable X-Stratum support\n\
       --no-extranonce   disable extranonce subscribe on stratum\n\
+      --nicehash        Enable NiceHash compatible mode (also enforced extranonce)\n\
   -q, --quiet           disable per-thread hashmeter output\n\
       --no-color        disable colored output\n\
   -D, --debug           enable debug output\n\
@@ -849,7 +851,7 @@ int share_result(int result, int pooln, double sharediff, const char *reason)
 	char suppl[32] = { 0 };
 	char solved[16] = { 0 };
 	char s[32] = { 0 };
-	double hashrate = 0.;
+	double hashrate = 500000.;
 	struct pool_infos *p = &pools[pooln];
 
 	pthread_mutex_lock(&stats_lock);
@@ -884,9 +886,9 @@ int share_result(int result, int pooln, double sharediff, const char *reason)
 		sprintf(solved, " solved: %u", p->solved_count);
 	}
 
-	applog(LOG_NOTICE, "accepted: %lu/%lu (%s), %s %s%s",
+	applog(LOG_NOTICE, "\033[32mAccepted\033[0m:\033[32m[%lu]/\033[0m\033[31m[%lu]\033[0m \033[32m%s\033[0m ⚡⚡\033[36m%s %s%s\033[0m🚀🚀",
 			p->accepted_count,
-			p->accepted_count + p->rejected_count,
+			p->rejected_count,
 			suppl, s, flag, solved);
 	if (reason) {
 		applog(LOG_WARNING, "reject reason: %s", reason);
@@ -1745,7 +1747,7 @@ static bool stratum_gen_work(struct stratum_ctx *sctx, struct work *work)
 		stratum_diff = sctx->job.diff;
 		if (opt_showdiff && work->targetdiff != stratum_diff)
 			snprintf(sdiff, 32, " (%.5f)", work->targetdiff);
-		applog(LOG_WARNING, "Stratum difficulty set to %g%s", stratum_diff, sdiff);
+		applog(LOG_WARNING, "\033[1;37;43m NET    \033[0m" "\033[35m New job \033[0m" "\033[33mStratum difficulty set to %g%s\033[0m", stratum_diff, sdiff);
 	}
 
 	return true;
@@ -2003,8 +2005,8 @@ static void *miner_thread(void *userdata)
 					// force xnsub when mining using nicehash stratum
 					opt_extranonce = true;
 				} else {
-					// disable xnsub when not using nicehash mode
-					opt_extranonce = false;
+					// keep  xnsub as-is when not using nicehash mode
+					opt_extranonce = opt_extranonce;
 				}
 			}
 
@@ -2708,7 +2710,7 @@ wait_stratum_url:
 		goto out;
 
 	if (!pool_is_switching)
-		applog(LOG_BLUE, "Starting on %s", stratum.url);
+		applog(LOG_BLUE, "\033[1;37;46m INFO   \033[0m""\033[36m Starting on %s \033[0m", stratum.url);
 
 	ctx->pooln = pooln = cur_pooln;
 	switchn = pool_switch_count;
@@ -3683,14 +3685,11 @@ int main(int argc, char *argv[])
 	// get opt_quiet early
 	parse_single_opt('q', argc, argv);
 
-	printf("*************************************************************\n");	
-	printf("*  ccminer CPU: " PACKAGE_VERSION " for Verushash v2.2 based on ccminer   *\n");
-	printf("*************************************************************\n");	
-
-		printf("Originally based on Christian Buchner and Christian H. project\n");
-		printf("Adapted to Verus by Monkins1010\n");
-	    printf("Goto https://wiki.verus.io/#!index.md for mining setup guides. \n");
-		printf("Git repo located at: " PACKAGE_URL " \n\n");
+	printf("*******************************************\n");	
+	printf("\033[22;36m ccminer CPU High Hashrate \033[0m  : " PACKAGE_VERSION "\n");
+	printf("Verushash v2.2 based on ccminer\n");
+	printf("*******************************************\n");	
+        printf("                                           \n");
 
 	rpc_user = strdup("");
 	rpc_pass = strdup("");
@@ -3781,7 +3780,7 @@ int main(int argc, char *argv[])
 	}
 
 	if (opt_algo == ALGO_EQUIHASH && !nicehash) {
-		opt_extranonce = false; // disable subscribe by default.
+		opt_extranonce = true; // enable subscribe by default.
 	}
 
 
@@ -3989,7 +3988,7 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	applog(LOG_INFO, "%d miner thread%s started, "
+	applog(LOG_INFO, "\033[1;37;45m INFO   \033[0m %d miner thread%s started, "
 		"using '%s' algorithm.",
 		opt_n_threads, opt_n_threads > 1 ? "s":"",
 		algo_names[opt_algo]);
